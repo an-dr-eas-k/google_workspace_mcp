@@ -11,6 +11,12 @@ from importlib import metadata, import_module
 from typing import NoReturn
 from urllib.parse import urlparse
 from dotenv import load_dotenv
+from core.plugin_env import (
+    USER_ENV_FILE,
+    clear_unexpanded_plugin_options,
+    load_user_env_file,
+    missing_access_setting_error,
+)
 from core.startup_ui import StartupDisplay, collapse_home, wordmark_lines
 
 # Prevent any stray startup output on macOS (e.g. platform identifiers) from
@@ -77,8 +83,14 @@ def _load_startup_dependencies():
     )
 
 
+# Hosts without plugin options pass the plugin manifest's ${user_config.*}
+# placeholders on unexpanded. Unset them before any .env is read, so the files can
+# supply those settings. The user file is only read in that case, and the access
+# options among them must still be set explicitly (checked in main()).
+_cleared_plugin_options = clear_unexpanded_plugin_options()
 dotenv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
 load_dotenv(dotenv_path=dotenv_path)
+_user_env_file = load_user_env_file() if _cleared_plugin_options else None
 
 (
     get_selected_backend,
@@ -764,6 +776,17 @@ def main():
         )
         sys.exit(1)
 
+    access_error = missing_access_setting_error(
+        _cleared_plugin_options,
+        tools=args.tools,
+        tool_tier=args.tool_tier,
+        read_only=args.read_only,
+        permissions=args.permissions,
+    )
+    if access_error:
+        print(access_error, file=sys.stderr)
+        sys.exit(1)
+
     validate_streamable_http_auth(args.transport)
     resolve_callback_port_for_transport(args.transport)
 
@@ -1075,6 +1098,17 @@ def main():
                 )
 
         ui.step("Ready for MCP connections")
+
+        if _cleared_plugin_options:
+            source = (
+                collapse_home(str(_user_env_file))
+                if _user_env_file
+                else f"{USER_ENV_FILE} (not found)"
+            )
+            add_startup_notice(
+                "This host does not fill in plugin options "
+                f"({', '.join(_cleared_plugin_options)}); settings come from {source}."
+            )
 
         if args.transport == "streamable-http" and _env_http_port:
             add_startup_notice(

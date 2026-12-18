@@ -278,6 +278,15 @@ gemini extensions install https://github.com/taylorwilsdon/google_workspace_mcp
 
 **VS Code, LM Studio, Open WebUI, and everything else** - any MCP client works over streamable HTTP (recommended) or stdio. Client-specific walkthroughs live in the [guides](https://workspacemcp.com/guides?utm_source=github.com&utm_medium=referral&utm_campaign=readme&utm_content=clients-guides) and [FAQ](https://workspacemcp.com/welcome/faq?utm_source=github.com&utm_medium=referral&utm_campaign=readme&utm_content=clients-guides-faq).
 
+**GitHub Copilot CLI and VS Code, as a plugin** - these hosts install this repository's plugin but have no plugin options, so they pass the `${user_config.*}` placeholders of `.claude-plugin/plugin.json` on unexpanded. The server then ignores those placeholders and reads `~/.config/google-workspace-mcp/.env` instead. The file is only read in this case, and it never overrides a variable that is already set. Access is never widened silently: when a placeholder stood for an access option (`WORKSPACE_MCP_PERMISSIONS`, `WORKSPACE_MCP_TOOLS`, `WORKSPACE_MCP_TOOL_TIER` or `WORKSPACE_MCP_READ_ONLY`), at least one of them must be set, or the server refuses to start. `WORKSPACE_MCP_TOOL_TIER=complete` chooses every tool on purpose.
+
+```bash
+# ~/.config/google-workspace-mcp/.env
+GOOGLE_CLIENT_SECRET_PATH=/path/to/client_secret.json   # or GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET
+WORKSPACE_MCP_PERMISSIONS=gmail:readonly calendar:readonly drive:full
+USER_GOOGLE_EMAIL=you@example.com
+```
+
 ## CLI
 
 `workspace-cli` lists and calls tools against a running server with encrypted, disk-backed OAuth token caching - authenticate once, script forever:
