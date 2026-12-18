@@ -12,6 +12,11 @@ from typing import NoReturn
 from urllib.parse import urlparse
 from dotenv import load_dotenv
 from core.startup_ui import StartupDisplay, collapse_home, wordmark_lines
+from core.stdio_handshake import (
+    ENV_VAR as STDIO_HANDSHAKE_ONLY_ENV,
+    restrict_stdio_to_handshake,
+    stdio_handshake_only_from_env,
+)
 
 # Prevent any stray startup output on macOS (e.g. platform identifiers) from
 # corrupting the MCP JSON-RPC handshake on stdout. We capture anything written
@@ -746,6 +751,15 @@ def main():
             )
             sys.exit(1)
 
+    try:
+        stdio_handshake_only = stdio_handshake_only_from_env(os.environ)
+    except ValueError:
+        _exit_with_env_error(
+            STDIO_HANDSHAKE_ONLY_ENV,
+            os.environ[STDIO_HANDSHAKE_ONLY_ENV],
+            "true/1/yes or false/0/no",
+        )
+
     # Validate mutually exclusive flags (settings can come from CLI flags or WORKSPACE_MCP_* env vars).
     if args.permissions and args.read_only:
         print(
@@ -1065,6 +1079,8 @@ def main():
                 ui.detail(f"external URL {external_url}")
         else:
             ui.step("STDIO server")
+            if stdio_handshake_only:
+                ui.detail("initialize handshake only (2026-07-28 protocol off)")
             # The OAuth callback / attachment server is started lazily — only when
             # an auth flow is initiated or an attachment URL is handed out — so
             # short-lived spawns (e.g. client health checks) never bind a port and
@@ -1075,6 +1091,12 @@ def main():
                 )
 
         ui.step("Ready for MCP connections")
+
+        if args.transport == "streamable-http" and stdio_handshake_only:
+            add_startup_notice(
+                f"{STDIO_HANDSHAKE_ONLY_ENV} only applies to the stdio transport "
+                "and is ignored for 'streamable-http'."
+            )
 
         if args.transport == "streamable-http" and _env_http_port:
             add_startup_notice(
@@ -1110,6 +1132,8 @@ def main():
                 show_banner=False,
             )
         else:
+            if stdio_handshake_only:
+                restrict_stdio_to_handshake(server)
             if http_port is not None:
                 # Dual transport: stdio for MCP client + HTTP for workspace-cli
                 import asyncio

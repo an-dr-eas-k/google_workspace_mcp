@@ -278,6 +278,8 @@ gemini extensions install https://github.com/taylorwilsdon/google_workspace_mcp
 
 **VS Code, LM Studio, Open WebUI, and everything else** - any MCP client works over streamable HTTP (recommended) or stdio. Client-specific walkthroughs live in the [guides](https://workspacemcp.com/guides?utm_source=github.com&utm_medium=referral&utm_campaign=readme&utm_content=clients-guides) and [FAQ](https://workspacemcp.com/welcome/faq?utm_source=github.com&utm_medium=referral&utm_campaign=readme&utm_content=clients-guides-faq).
 
+**GitHub Copilot runtime over stdio** - the Copilot runtime opens a stdio connection with a 2026-07-28 `server/discover` probe and then retries `initialize` on the same connection. The MCP SDK refuses that retry (`-32022: connection is serving the 2026-07-28 protocol`), so the server shows as failed. Set `WORKSPACE_MCP_STDIO_HANDSHAKE_ONLY=true` and the stdio transport only speaks the `initialize` handshake: the probe is answered with "method not found" and the client falls back. It is off by default, applies to stdio only, and can be dropped once the client or the SDK handles the fallback.
+
 ## CLI
 
 `workspace-cli` lists and calls tools against a running server with encrypted, disk-backed OAuth token caching - authenticate once, script forever:
